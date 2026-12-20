@@ -4,6 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>AuditCam° - Timestamp & Auto Folder</title>
+  <meta name="theme-color" content="#0f172a" id="metaThemeColor" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" id="inlineWebManifest" href="" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=Lato:wght@700&family=Montserrat:wght@600&family=Open+Sans:wght@600&family=Orbitron:wght@600&family=Oswald:wght@500&family=Poppins:wght@500&family=Roboto+Mono:wght@600&family=Roboto:wght@400;500&display=swap" rel="stylesheet" />
@@ -1886,6 +1891,8 @@
     document.querySelectorAll('.modal').forEach(m => m.classList.toggle('light-theme', isLight));
     const sel = document.getElementById('themeSelect');
     if (sel) sel.value = mode;
+    const metaTheme = document.getElementById('metaThemeColor');
+    if (metaTheme) metaTheme.setAttribute('content', isLight ? '#f8fafc' : '#0f172a');
     try { localStorage.setItem('auditcam_theme', mode); } catch (e) {}
   }
 
@@ -4543,6 +4550,83 @@
     }
 
     requestAnimationFrame(tick);
+  })();
+</script>
+<script>
+  // === CHROME STANDALONE / HIDE ADDRESS BAR (STATUS BAR TETAP TAMPIL) ===
+  (function initChromeStandaloneBar() {
+    // 1. Daftarkan Web App Manifest dinamis (display: standalone -> sembunyikan URL bar Chrome, status bar tetap muncul)
+    try {
+      const manifestLink = document.getElementById('inlineWebManifest');
+      if (manifestLink && !manifestLink.getAttribute('href')) {
+        const iconSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="40" fill="#0f172a"/><circle cx="96" cy="96" r="44" fill="none" stroke="#38bdf8" stroke-width="14"/><circle cx="96" cy="96" r="16" fill="#38bdf8"/></svg>';
+        const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
+        const manifestObj = {
+          name: 'AuditCam°',
+          short_name: 'AuditCam°',
+          start_url: window.location.href,
+          display: 'standalone',
+          orientation: 'portrait',
+          background_color: '#0f172a',
+          theme_color: '#0f172a',
+          icons: [
+            { src: iconUrl, sizes: '192x192', type: 'image/svg+xml' },
+            { src: iconUrl, sizes: '512x512', type: 'image/svg+xml' }
+          ]
+        };
+        const blob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+        manifestLink.href = URL.createObjectURL(blob);
+      }
+    } catch (e) {}
+
+    // 2. Paksa Chrome menyembunyikan address bar lewat scroll-collapse saat tab dibuka & saat sentuhan pertama
+    const isStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+    const isWebView = Boolean(window.Android) || /; wv\)/i.test(navigator.userAgent);
+    if (isStandalone || isWebView) return;
+
+    let collapsedOnce = false;
+    function collapseChromeUrlBar() {
+      if (collapsedOnce) return;
+      if (document.querySelector('.modal.open, .dialog-backdrop.open')) return;
+      collapsedOnce = true;
+
+      const prevOverflow = document.body.style.overflow;
+      const prevHeight = document.body.style.height;
+      const prevMinHeight = document.body.style.minHeight;
+      const hadLock = document.body.classList.contains('screen-scroll-locked');
+
+      if (hadLock) document.body.classList.remove('screen-scroll-locked');
+      document.body.style.overflow = 'auto';
+      document.body.style.height = 'auto';
+      document.body.style.minHeight = 'calc(100vh + 140px)';
+
+      requestAnimationFrame(() => {
+        window.scrollTo(0, 1);
+        setTimeout(() => {
+          window.scrollTo(0, 80);
+          setTimeout(() => {
+            window.scrollTo(0, 0);
+            document.body.style.overflow = prevOverflow;
+            document.body.style.height = prevHeight;
+            document.body.style.minHeight = prevMinHeight;
+            if (hadLock && typeof syncScrollLock === 'function') syncScrollLock();
+          }, 90);
+        }, 40);
+      });
+    }
+
+    window.addEventListener('load', () => {
+      setTimeout(collapseChromeUrlBar, 120);
+    }, { once: true });
+
+    const onFirstUserGesture = () => {
+      collapsedOnce = false;
+      collapseChromeUrlBar();
+      window.removeEventListener('touchstart', onFirstUserGesture);
+      window.removeEventListener('pointerdown', onFirstUserGesture);
+    };
+    window.addEventListener('touchstart', onFirstUserGesture, { passive: true, once: true });
+    window.addEventListener('pointerdown', onFirstUserGesture, { passive: true, once: true });
   })();
 </script>
 </body>
